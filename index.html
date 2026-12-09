@@ -1834,11 +1834,26 @@ body.dark .profit-toggle{color:var(--ink)}
  }
  if(old&&!Array.isArray(old.partners))state.lastProfit=generalProfit().rechargeProfit;
  function distribute(){
-  const profit=generalProfit().rechargeProfit,delta=Number((profit-state.lastProfit).toFixed(2));
-  if(delta>0.009&&state.partners.length){
-   state.partners.forEach(p=>{
-    const amount=Number((delta*p.percent/100).toFixed(2));
-    if(amount>0)state.allocations[p.id].push({amount,date:new Date().toISOString().slice(0,10),note:'توزيع تلقائي بنسبة '+p.percent+'% من ربح شحن الهواتف',automatic:true,createdAt:new Date().toISOString()});
+  // وزّع الأرباح المتراكمة غير الموزعة، وليس فرق الربح منذ آخر تشغيل.
+  // بذلك تُصرف الأرباح السابقة فور حفظ النسب، دون تكرار توزيعات قديمة.
+  const profit=Number(generalProfit().rechargeProfit||0);
+  const alreadyDistributed=state.partners.reduce((n,p)=>n+total(state.allocations[p.id]),0);
+  const unallocated=Number(Math.max(0,profit-alreadyDistributed).toFixed(2));
+  const eligible=state.partners.filter(p=>Number(p.percent)>0);
+  if(unallocated>0.009&&eligible.length){
+   let remaining=unallocated;
+   eligible.forEach((p,index)=>{
+    const amount=index===eligible.length-1
+     ? Number(remaining.toFixed(2))
+     : Number((unallocated*Number(p.percent||0)/100).toFixed(2));
+    remaining=Number((remaining-amount).toFixed(2));
+    if(amount>0)state.allocations[p.id].push({
+     amount,
+     date:new Date().toISOString().slice(0,10),
+     note:'توزيع تلقائي بنسبة '+p.percent+'% من الأرباح المتراكمة غير الموزعة لشحن الهواتف',
+     automatic:true,
+     createdAt:new Date().toISOString()
+    });
    });
   }
   state.lastProfit=profit;
