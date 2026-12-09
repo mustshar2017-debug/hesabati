@@ -1433,6 +1433,7 @@ $('backupBtn').onclick=()=>{
   const backup={format:'hesabati-backup',version:2,createdAt:new Date().toISOString(),data:{
    core:db,
    inventory:readBackupValue('hisabati_inventory_v1',{products:[],moves:[],invoices:[],customerPayments:[],supplierPayments:[]}),
+   barcodeRegistry:readBackupValue('hisabati_barcode_registry_v1',{items:[]}),
    bankTransfers:readBackupValue('hisabati_bank_transfer_v1',{banks:[]}),
    supplierAccounts:readBackupValue('hisabati_supplier_accounts_v1',[]),
    partnership:readBackupValue('hisabati_partnership_v1',null),
@@ -1444,7 +1445,7 @@ $('backupBtn').onclick=()=>{
  }catch(error){alert('تعذر إنشاء النسخة الاحتياطية. تحقق من مساحة التخزين ثم حاول مرة أخرى.');}
 };
 $('exportBtn').onclick=()=>{let rows=[['القسم','التاريخ','البيان','القيمة','التكلفة','الربح']];db.stock.forEach(x=>rows.push(['رصيد داخل',x.date,x.note,x.amount,x.amount,0]));db.transfers.forEach(x=>rows.push(['تحويل رصيد',x.date,(x.network||'')+' '+(x.customer||''),x.sale,x.cost,x.sale-x.cost]));db.recharges.forEach(x=>rows.push(['شحن',x.date,x.network+' '+x.phone,x.sale,x.cost,x.sale-x.cost]));db.services.forEach(x=>rows.push(['خدمة '+x.network,x.date,x.customer||'',x.sale,x.cost,x.sale-x.cost]));db.expenses.forEach(x=>rows.push(['مصروف',x.date,x.category+' '+x.note,x.amount,'','']));download('hisabati.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv;charset=utf-8')};
-function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 $('restoreFile').onchange=async e=>{
  try{
   const file=e.target.files&&e.target.files[0];if(!file)return;
@@ -1453,16 +1454,29 @@ $('restoreFile').onchange=async e=>{
    const d=backup.data,core=d.core,inventory=d.inventory;
    if(!core||!['stock','transfers','recharges','expenses'].every(k=>Array.isArray(core[k])))throw Error('invalid core');
    if(!inventory||!Array.isArray(inventory.products)||!Array.isArray(inventory.moves)||!Array.isArray(inventory.invoices))throw Error('invalid inventory');
-   db={...DEFAULT_DB,...core};
-   for(const key of Object.keys(DEFAULT_DB))if(!Array.isArray(db[key]))db[key]=[];
-   localStorage.setItem(KEY,JSON.stringify(db));
-   localStorage.setItem('hisabati_inventory_v1',JSON.stringify({...inventory,customerPayments:Array.isArray(inventory.customerPayments)?inventory.customerPayments:[],supplierPayments:Array.isArray(inventory.supplierPayments)?inventory.supplierPayments:[]}));
-   if(d.bankTransfers)localStorage.setItem('hisabati_bank_transfer_v1',JSON.stringify(d.bankTransfers));
-   if(Array.isArray(d.supplierAccounts))localStorage.setItem('hisabati_supplier_accounts_v1',JSON.stringify(d.supplierAccounts));
-   if(d.partnership)localStorage.setItem('hisabati_partnership_v1',JSON.stringify(d.partnership));else localStorage.removeItem('hisabati_partnership_v1');
-   if(d.iconNames&&typeof d.iconNames==='object')localStorage.setItem('hisabati_icon_names_v1',JSON.stringify(d.iconNames));else localStorage.removeItem('hisabati_icon_names_v1');
-   if(d.theme==='dark'||d.theme==='light')localStorage.setItem('hisabati_theme_v1',d.theme);else localStorage.removeItem('hisabati_theme_v1');
-   if(d.language==='ar'||d.language==='en')localStorage.setItem('hesabati_language',d.language);else localStorage.removeItem('hesabati_language');
+   if(!confirm('سيتم استبدال بيانات هذا الجهاز ببيانات النسخة الاحتياطية. يُفضّل إنشاء نسخة احتياطية حالية أولاً. هل تريد المتابعة؟'))return;
+   const storageKeys=[KEY,'hisabati_inventory_v1','hisabati_barcode_registry_v1','hisabati_bank_transfer_v1','hisabati_supplier_accounts_v1','hisabati_partnership_v1','hisabati_icon_names_v1','hisabati_theme_v1','hesabati_language'];
+   const previousValues=Object.fromEntries(storageKeys.map(key=>[key,localStorage.getItem(key)]));
+   const previousDb=db;
+   try{
+    const restoredDb={...DEFAULT_DB,...core};
+    for(const key of Object.keys(DEFAULT_DB))if(!Array.isArray(restoredDb[key]))restoredDb[key]=[];
+    const restoredInventory={...inventory,customerPayments:Array.isArray(inventory.customerPayments)?inventory.customerPayments:[],supplierPayments:Array.isArray(inventory.supplierPayments)?inventory.supplierPayments:[]};
+    localStorage.setItem(KEY,JSON.stringify(restoredDb));
+    localStorage.setItem('hisabati_inventory_v1',JSON.stringify(restoredInventory));
+    if(d.barcodeRegistry&&typeof d.barcodeRegistry==='object')localStorage.setItem('hisabati_barcode_registry_v1',JSON.stringify(d.barcodeRegistry));
+    if(d.bankTransfers)localStorage.setItem('hisabati_bank_transfer_v1',JSON.stringify(d.bankTransfers));
+    if(Array.isArray(d.supplierAccounts))localStorage.setItem('hisabati_supplier_accounts_v1',JSON.stringify(d.supplierAccounts));
+    if(d.partnership)localStorage.setItem('hisabati_partnership_v1',JSON.stringify(d.partnership));else localStorage.removeItem('hisabati_partnership_v1');
+    if(d.iconNames&&typeof d.iconNames==='object')localStorage.setItem('hisabati_icon_names_v1',JSON.stringify(d.iconNames));else localStorage.removeItem('hisabati_icon_names_v1');
+    if(d.theme==='dark'||d.theme==='light')localStorage.setItem('hisabati_theme_v1',d.theme);else localStorage.removeItem('hisabati_theme_v1');
+    if(d.language==='ar'||d.language==='en')localStorage.setItem('hesabati_language',d.language);else localStorage.removeItem('hesabati_language');
+    db=restoredDb;
+   }catch(writeError){
+    db=previousDb;
+    for(const key of storageKeys){try{const oldValue=previousValues[key];if(oldValue===null)localStorage.removeItem(key);else localStorage.setItem(key,oldValue);}catch(rollbackError){console.error('تعذر استرجاع عنصر أثناء التراجع:',key,rollbackError);}}
+    throw writeError;
+   }
    alert('تم استيراد النسخة الكاملة بنجاح. سيعاد تحميل التطبيق لتحديث جميع الأقسام.');
    location.reload();
   }else{
