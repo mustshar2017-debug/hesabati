@@ -5,6 +5,10 @@ on:
     branches: [ main ]
     paths:
       - 'android/**'
+      - 'index.html'
+      - 'service-worker.js'
+      - 'manifest.webmanifest'
+      - 'icons/**'
       - '.github/workflows/android-apk.yml'
 jobs:
   build:
