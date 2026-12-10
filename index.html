@@ -1446,7 +1446,19 @@ $('backupBtn').onclick=()=>{
  }catch(error){alert('تعذر إنشاء النسخة الاحتياطية. تحقق من مساحة التخزين ثم حاول مرة أخرى.');}
 };
 $('exportBtn').onclick=()=>{let rows=[['القسم','التاريخ','البيان','القيمة','التكلفة','الربح']];db.stock.forEach(x=>rows.push(['رصيد داخل',x.date,x.note,x.amount,x.amount,0]));db.transfers.forEach(x=>rows.push(['تحويل رصيد',x.date,(x.network||'')+' '+(x.customer||''),x.sale,x.cost,x.sale-x.cost]));db.recharges.forEach(x=>rows.push(['شحن',x.date,x.network+' '+x.phone,x.sale,x.cost,x.sale-x.cost]));db.services.forEach(x=>rows.push(['خدمة '+x.network,x.date,x.customer||'',x.sale,x.cost,x.sale-x.cost]));db.expenses.forEach(x=>rows.push(['مصروف',x.date,x.category+' '+x.note,x.amount,'','']));download('hisabati.csv','\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv;charset=utf-8')};
-function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+function download(name,content,type){
+ try{
+  if(window.HisabatiNative&&typeof window.HisabatiNative.saveFile==='function'){
+   const base64=btoa(unescape(encodeURIComponent(String(content))));
+   window.HisabatiNative.saveFile(name,base64,type||'application/octet-stream');
+   return;
+  }
+  const blob=new Blob([content],{type:type||'application/octet-stream'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},10000);
+ }catch(error){alert('تعذر تجهيز الملف للحفظ. حاول مرة أخرى أو افتح الموقع من متصفح Chrome.');}
+}
 $('restoreFile').onchange=async e=>{
  try{
   const file=e.target.files&&e.target.files[0];if(!file)return;
