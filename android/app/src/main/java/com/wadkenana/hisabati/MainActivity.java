@@ -26,6 +26,9 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4101;
     private static final int MEDIA_PERMISSION_REQUEST = 4102;
+    private static final int SAVE_FILE_REQUEST = 4103;
+    private byte[] pendingSaveBytes;
+    private String pendingSaveMime = "application/octet-stream";
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingWebPermission;
@@ -131,6 +134,29 @@ public class MainActivity extends Activity {
                 startActivity(Intent.createChooser(send, "مشاركة"));
             });
         }
+        @JavascriptInterface public void saveFile(String fileName, String base64, String mimeType) {
+            try {
+                byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                String safeName = (fileName == null || fileName.trim().isEmpty()) ? "Hisabati-backup.json" : fileName.replaceAll("[\\\\/:*?\"<>|]", "_");
+                String safeMime = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType;
+                runOnUiThread(() -> {
+                    try {
+                        pendingSaveBytes = bytes;
+                        pendingSaveMime = safeMime;
+                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType(pendingSaveMime);
+                        intent.putExtra(Intent.EXTRA_TITLE, safeName);
+                        startActivityForResult(intent, SAVE_FILE_REQUEST);
+                    } catch (Exception e) {
+                        pendingSaveBytes = null;
+                        Toast.makeText(MainActivity.this, "تعذر فتح نافذة حفظ الملف", Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "تعذر تجهيز الملف للحفظ", Toast.LENGTH_LONG).show());
+            }
+        }
         @JavascriptInterface public void print() {
             runOnUiThread(() -> {
                 try {
@@ -176,6 +202,23 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_FILE_REQUEST) {
+            byte[] bytes = pendingSaveBytes;
+            pendingSaveBytes = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && bytes != null) {
+                try (java.io.OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new java.io.IOException("Unable to open destination");
+                    output.write(bytes);
+                    output.flush();
+                    Toast.makeText(this, "تم حفظ الملف بنجاح", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "تعذر حفظ الملف في الموقع المحدد", Toast.LENGTH_LONG).show();
+                }
+            } else if (resultCode == RESULT_CANCELED) {
+                Toast.makeText(this, "تم إلغاء حفظ الملف", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST && fileCallback != null) {
             Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             fileCallback.onReceiveValue(result);
