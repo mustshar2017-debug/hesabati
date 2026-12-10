@@ -1053,6 +1053,7 @@ body.dark #home .category-launcher button:nth-child(even){color:#f4f5f7!importan
 <div id="dailySummary" hidden><h2 class="section-title">ملخص اليوم</h2><div class="card"><div class="actions" style="margin-top:0"><button class="secondary" type="button" onclick="document.getElementById('dailySummary').hidden=true">إغلاق الملخص</button></div>
 <div class="reportline"><span>الرصيد الداخل اليوم</span><b id="todayIn">0 SDG</b></div>
 <div class="reportline"><span>تحويلات الرصيد اليوم (قيمة البيع)</span><b id="todayTransfers">0 SDG</b></div>
+<div class="reportline"><span>الرصيد المتبقي المتاح</span><b class="positive" id="todayAvailableBalance">0 SDG</b></div>
 <div class="reportline"><span>شحن الهواتف اليوم</span><b id="todayRecharge">0 SDG</b></div><div class="reportline"><span>أرباح خدمات الزبائن اليوم</span><b id="todayServiceProfit">0 SDG</b></div>
 <div class="reportline"><span>المصروفات اليومية</span><b id="todayExpenses">0 SDG</b></div>
 <div class="reportline"><span>إجمالي صافي الأرباح اليوم</span><b class="positive" id="todayProfit">0 SDG</b></div>
@@ -1332,7 +1333,7 @@ function render(){
  $('rechargeTodayProfit').textContent='ربح اليوم: '+fmt(sum(db.recharges.filter(x=>x.date===t),x=>x.sale-x.cost))+' SDG';
  $('phonesTodayProfit').textContent=fmt(sum(db.recharges.filter(x=>x.date===t),x=>x.sale-x.cost));
  $('serviceTodayProfit').textContent='ربح اليوم: '+fmt(sum(db.services.filter(x=>x.date===t),x=>x.sale-x.cost))+' SDG';
- $('todayIn').textContent=fmt(ti)+' SDG';$('todayTransfers').textContent=fmt(tt)+' SDG';$('todayRecharge').textContent=fmt(tr)+' SDG';$('todayServiceProfit').textContent=fmt(sum(db.services.filter(x=>x.date===t),x=>x.sale-x.cost))+' SDG';$('todayExpenses').textContent=fmt(te)+' SDG';$('todayProfit').textContent=fmt(tp-te)+' SDG';$('todayNet').textContent=fmt(tp-te);$('phonesTodayNet').textContent=fmt(tp-te);
+ $('todayIn').textContent=fmt(ti)+' SDG';$('todayTransfers').textContent=fmt(tt)+' SDG';$('todayAvailableBalance').textContent=fmt(stock-used)+' SDG';$('todayRecharge').textContent=fmt(tr)+' SDG';$('todayServiceProfit').textContent=fmt(sum(db.services.filter(x=>x.date===t),x=>x.sale-x.cost))+' SDG';$('todayExpenses').textContent=fmt(te)+' SDG';$('todayProfit').textContent=fmt(tp-te)+' SDG';$('todayNet').textContent=fmt(tp-te);$('phonesTodayNet').textContent=fmt(tp-te);
  tableRows('creditRows',[...db.stock.map(x=>({...x,type:'رصيد داخل',value:x.amount,cost:x.amount,profit:0,detail:x.note})),...db.transfers.map(x=>({...x,type:'تحويل رصيد',value:x.sale,profit:x.sale-x.cost,detail:(x.network||'')+' '+(x.customer||'')+' '+(x.note||'')}))],x=>`<tr><td>${x.date}</td><td>${x.type}</td><td>${fmt(x.value)}</td><td>${fmt(x.cost)}</td><td class="${x.profit>=0?'positive':'negative'}">${fmt(x.profit)}</td><td>${esc(x.detail||'')}</td><td><div class="record-actions"><button type="button" class="secondary" onclick="edit('${x.type==='رصيد داخل'?'stock':'transfers'}','${x.id}')">✏️ تعديل</button><button type="button" class="danger" onclick="del('${x.type==='رصيد داخل'?'stock':'transfers'}','${x.id}')">🗑 حذف</button></div></td></tr>`);
  tableRows('rechargeRows',db.recharges,x=>`<tr><td>${x.date}</td><td>${esc(x.network)}</td><td>${esc(x.phone||'')}</td><td>${fmt(x.sale)}</td><td>${fmt(x.cost)}</td><td class="${x.sale-x.cost>=0?'positive':'negative'}">${fmt(x.sale-x.cost)}</td><td><div class="record-actions"><button type="button" class="secondary" onclick="edit('recharges','${x.id}')">✏️ تعديل</button><button type="button" class="danger" onclick="del('recharges','${x.id}')">🗑 حذف</button></div></td></tr>`);
  tableRows('serviceRows',db.services,x=>`<tr><td>${x.date}</td><td>${esc(x.network==='سوداني'?'خدمة سوداني':'خدمة زين')}</td><td>${esc(x.customer||'')}</td><td>${fmt(x.sale)}</td><td>${fmt(x.cost)}</td><td class="${x.sale-x.cost>=0?'positive':'negative'}">${fmt(x.sale-x.cost)}</td><td><div class="record-actions"><button type="button" class="secondary" onclick="edit('services','${x.id}')">✏️ تعديل</button><button type="button" class="danger" onclick="del('services','${x.id}')">🗑 حذف</button></div></td></tr>`);
@@ -3901,6 +3902,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  'وصف المصروف':'Expense description','حفظ المصروف':'Save expense',
  'سجل المصروفات':'Expense history','الملخص اليومي':'Daily summary',
  'الرصيد الداخل اليوم':'Credit added today','تحويلات الرصيد اليوم (قيمة البيع)':'Credit transfers today (sale value)',
+ 'الرصيد المتبقي المتاح':'Available remaining balance',
  'شحن الهواتف اليوم':'Phone recharges today','أرباح خدمات الزبائن اليوم':'Customer service profits today',
  'المصروفات اليومية':'Daily expenses','إجمالي صافي الأرباح اليوم':'Total net profit today',
  'إغلاق الملخص':'Close summary','رجوع لقسم الهواتف':'Back to phones',
